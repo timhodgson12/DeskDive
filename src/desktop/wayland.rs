@@ -4,6 +4,7 @@
 //! fallback). GNOME uses the ScreenCast portal and PipeWire.
 //! No global input capabilities are assumed in a Wayland session.
 
+#[cfg(feature = "wayland-portal")]
 mod portal;
 
 use std::collections::HashMap;
@@ -35,6 +36,7 @@ pub struct WaylandDesktop {
     core: Arc<DesktopCore>,
     monitors: Arc<Mutex<Vec<WaylandMonitor>>>,
     capture: Arc<Mutex<CaptureTool>>,
+    #[cfg(feature = "wayland-portal")]
     portal: Option<Arc<portal::Capture>>,
 }
 
@@ -157,7 +159,10 @@ impl CaptureTool {
             // `doctor` and the session.
             Self::Grim => Duration::from_secs(10),
             Self::KWin => KWIN_TIMEOUT,
+            #[cfg(feature = "wayland-portal")]
             Self::Portal => portal::TIMEOUT,
+            #[cfg(not(feature = "wayland-portal"))]
+            Self::Portal => Duration::from_secs(105),
             // Spectacle starts a Qt process and PNG-encodes the whole desktop,
             // which takes a few seconds on a large multi-monitor setup.
             Self::Spectacle => Duration::from_secs(30),
@@ -1187,6 +1192,15 @@ fn map_spectacle_frame(
     Ok(canvas)
 }
 
+#[cfg(not(feature = "wayland-portal"))]
+fn portal_unavailable() -> DesktopError {
+    DesktopError::Unavailable(
+        "ScreenCast portal capture is not compiled into this binary; \
+         rebuild with `--features wayland-portal`"
+            .into(),
+    )
+}
+
 fn unavailable() -> DesktopError {
     DesktopError::Unavailable("Wayland input".into())
 }
@@ -1199,13 +1213,17 @@ impl WaylandDesktop {
     pub fn new() -> Result<Self, DesktopError> {
         let detected = CaptureTool::detect();
         if detected == CaptureTool::Portal {
+            #[cfg(feature = "wayland-portal")]
             return portal::open();
+            #[cfg(not(feature = "wayland-portal"))]
+            return Err(portal_unavailable());
         }
         if detected == CaptureTool::KWin {
             return Self::new_kwin();
         }
         let probe = match grim_frame() {
             Ok(image) => image,
+            #[cfg(feature = "wayland-portal")]
             Err(DesktopError::Unavailable(reason))
                 if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some()
                     && (reason == CaptureTool::Grim.install_hint()
@@ -1230,6 +1248,7 @@ impl WaylandDesktop {
         Ok(Self {
             core: Arc::default(),
             monitors: Arc::new(Mutex::new(vec![monitor])),
+            #[cfg(feature = "wayland-portal")]
             portal: None,
             capture: Arc::new(Mutex::new(CaptureTool::Grim)),
         })
@@ -1260,6 +1279,7 @@ impl WaylandDesktop {
                 return Ok(Self {
                     core: Arc::default(),
                     monitors: Arc::new(Mutex::new(vec![monitor])),
+                    #[cfg(feature = "wayland-portal")]
                     portal: None,
                     capture: Arc::new(Mutex::new(CaptureTool::Spectacle)),
                 });
@@ -1270,6 +1290,7 @@ impl WaylandDesktop {
             Ok(monitors) => Ok(Self {
                 core: Arc::default(),
                 monitors: Arc::new(Mutex::new(monitors)),
+                #[cfg(feature = "wayland-portal")]
                 portal: None,
                 capture: Arc::new(Mutex::new(CaptureTool::KWin)),
             }),
@@ -1287,6 +1308,7 @@ impl WaylandDesktop {
                 Ok(Self {
                     core: Arc::default(),
                     monitors: Arc::new(Mutex::new(monitors)),
+                    #[cfg(feature = "wayland-portal")]
                     portal: None,
                     capture: Arc::new(Mutex::new(CaptureTool::Spectacle)),
                 })
@@ -1317,11 +1339,19 @@ impl Driver for WaylandDesktop {
     fn capture(&self, bounds: Rect) -> Result<RgbaImage, DesktopError> {
         let tool = *self.capture.lock().unwrap();
         match tool {
-            CaptureTool::Portal => self
-                .portal
-                .as_ref()
-                .unwrap()
-                .capture(&self.monitors.lock().unwrap(), bounds),
+            CaptureTool::Portal => {
+                #[cfg(feature = "wayland-portal")]
+                {
+                    self.portal
+                        .as_ref()
+                        .unwrap()
+                        .capture(&self.monitors.lock().unwrap(), bounds)
+                }
+                #[cfg(not(feature = "wayland-portal"))]
+                {
+                    Err(portal_unavailable())
+                }
+            }
             CaptureTool::Grim => {
                 let image = frame(CaptureTool::Grim)?;
                 if let Some(monitor) = self.monitors.lock().unwrap().first_mut() {
@@ -1419,6 +1449,7 @@ mod tests {
                 },
                 logical: bounds,
             }])),
+            #[cfg(feature = "wayland-portal")]
             portal: None,
             capture: Arc::new(Mutex::new(CaptureTool::Grim)),
         }

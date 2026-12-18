@@ -167,7 +167,11 @@ fn extensions(report: &mut Report) {
 #[cfg(target_os = "linux")]
 async fn wayland_display(report: &mut Report) -> Result<(), super::Error> {
     use deskdive::session::Session;
-    let fix = "check the ScreenCast portal and PipeWire, install grim on wlroots, or run deskdive register on KDE Plasma";
+    let fix = if cfg!(feature = "wayland-portal") {
+        "check the ScreenCast portal and PipeWire, install grim on wlroots, or run deskdive register on KDE Plasma"
+    } else {
+        "install a Wayland capture tool (grim on wlroots, or spectacle on KDE Plasma), or rebuild with --features wayland-portal for ScreenCast portal capture"
+    };
     #[cfg(feature = "wayland")]
     let fix = {
         use deskdive::desktop::wayland::CaptureTool;
@@ -183,7 +187,11 @@ async fn wayland_display(report: &mut Report) -> Result<(), super::Error> {
                 "install spectacle on KDE Plasma and run deskdive register"
             }
             CaptureTool::Portal => {
-                "check PipeWire and the ScreenCast portal, then share a monitor in the system dialog"
+                if cfg!(feature = "wayland-portal") {
+                    "check PipeWire and the ScreenCast portal, then share a monitor in the system dialog"
+                } else {
+                    "rebuild with --features wayland-portal (requires libpipewire-0.3-dev and libclang-dev) for GNOME ScreenCast portal capture"
+                }
             }
             _ => fix,
         }

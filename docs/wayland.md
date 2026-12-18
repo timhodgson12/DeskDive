@@ -17,7 +17,7 @@ deskdive mcp --print-config --session wayland   # keep --session in the printed 
 
 ## Native Wayland status (`--features wayland`)
 
-Native Wayland support is in active development behind the `wayland` Cargo feature. Building it requires PipeWire development headers, pkg-config and libclang (on Debian/Ubuntu install `libpipewire-0.3-dev pkg-config libclang-dev`).
+Native Wayland support is in active development behind the `wayland` Cargo feature (wlroots `grim` and KDE Plasma KWin `ScreenShot2` / `spectacle`, with no PipeWire or libclang build dependencies). For GNOME / `xdg-desktop-portal` ScreenCast capture via PipeWire, opt in with `--features wayland-portal` (which implies `wayland`).
 
 ```sh
 cargo install --locked --features wayland --git https://github.com/lymvista/DeskDive
@@ -25,13 +25,19 @@ cargo install --locked --features wayland --git https://github.com/lymvista/Desk
 
 Current native Wayland capabilities:
 
-- **Screen capture**: Supported via the ScreenCast portal and PipeWire on GNOME, via `grim` on wlroots compositors (such as Sway and Hyprland) and via KWin's `org.kde.KWin.ScreenShot2` interface on KDE Plasma (with `spectacle` as a startup or runtime fallback). KDE captures each output at its native pixel resolution and reports its real scale factor.
+- **Screen capture**: Supported via `grim` on wlroots compositors (such as Sway and Hyprland), via KWin's `org.kde.KWin.ScreenShot2` interface on KDE Plasma (with `spectacle` as a startup or runtime fallback), and via the ScreenCast portal and PipeWire on GNOME when built with `--features wayland-portal`. KDE captures each output at its native pixel resolution and reports its real scale factor.
 - **KDE Plasma registration**: Run `deskdive register` once (or `deskdive register --overwrite` to update an existing entry while keeping unrelated keys) so KWin authorizes `ScreenShot2` in `~/.local/share/applications/deskdive.desktop`. `deskdive doctor` checks whether the entry is present without modifying it.
 - **Read-only safety guardrail**: Native Wayland pointer/keyboard injection and native Wayland HUD rendering are not merged on `main` yet (slated for `v0.4.0`). Because DeskDive cannot show a local `Confirm` overlay or let physical input take back control on native Wayland without input control, sessions without input support refuse desktop-mutating actions (clicks, typing, opening URLs, launching apps, and focusing windows) and allow only screen observation, annotation, waiting, and stopping.
 
 Until native Wayland HUD and input support ship, Wayland desktops that provide XWayland continue to use XWayland by default (`deskdive doctor` reports which path is active). Pass `--session wayland` to test native Wayland capture directly.
 
-### GNOME and the ScreenCast portal
+### GNOME and the ScreenCast portal (`--features wayland-portal`)
+
+Building with `--features wayland-portal` requires PipeWire development headers, `pkg-config`, and `libclang` (on Debian/Ubuntu install `libpipewire-0.3-dev pkg-config libclang-dev`). Baseline `--features wayland` does not require these packages.
+
+```sh
+cargo install --locked --features wayland-portal --git https://github.com/lymvista/DeskDive
+```
 
 At runtime, start PipeWire and install a ScreenCast implementation such as `xdg-desktop-portal-gnome`.
 

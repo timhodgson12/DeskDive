@@ -11,13 +11,16 @@ license = "MIT OR Apache-2.0"
 [features]
 default = []
 wayland = [
-    "dep:ashpd",
-    "dep:pipewire",
-    "dep:tempfile",
     "dep:libc",
     "dep:wayland-client",
     "dep:wayland-protocols",
     "dep:zbus",
+]
+wayland-portal = [
+    "wayland",
+    "dep:ashpd",
+    "dep:pipewire",
+    "dep:tempfile",
 ]
 
 [dependencies]

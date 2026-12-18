@@ -560,13 +560,16 @@ fn gnome_doctor_reports_portal_failure_without_suggesting_grim() {
     );
     let capture = check(&report, "Wayland capture");
     assert_eq!(capture["ok"], false);
-    assert!(
-        capture["detail"]
-            .as_str()
-            .unwrap()
-            .contains("ScreenCast portal")
-    );
-    assert!(capture["fix"].as_str().unwrap().contains("PipeWire"));
+    let detail = capture["detail"].as_str().unwrap();
+    assert!(detail.contains("ScreenCast portal"), "{detail}");
+    assert!(!detail.contains("grim"), "{detail}");
+    let fix = capture["fix"].as_str().unwrap();
+    if cfg!(feature = "wayland-portal") {
+        assert!(fix.contains("PipeWire"), "{fix}");
+    } else {
+        assert!(detail.contains("--features wayland-portal"), "{detail}");
+        assert!(fix.contains("--features wayland-portal"), "{fix}");
+    }
 }
 
 #[cfg(all(target_os = "linux", feature = "wayland"))]
